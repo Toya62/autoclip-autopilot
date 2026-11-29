@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      AUTOCLIP_DATA_DIR: ${{ runner.temp }}/autoclip-data
+      AUTOCLIP_DATA_DIR: /tmp/autoclip-data
 
     steps:
       - name: Checkout repo
