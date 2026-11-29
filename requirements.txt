@@ -1,0 +1,6 @@
+autoclip-mcp==1.6.3
+faster-whisper==1.2.1
+av>=11,<19
+google-auth-oauthlib
+google-api-python-client
+requests
