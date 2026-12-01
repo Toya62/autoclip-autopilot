@@ -55,6 +55,15 @@ def run_produce(source: str, template: str, timeout: int) -> Path:
     return project_dir / "output" / "studio"
 
 
+def _run_uploader(label: str, cmd: list[str], dry_run: bool) -> None:
+    print(f"-> {label}:", " ".join(cmd))
+    if not dry_run:
+        try:
+            subprocess.run(cmd, check=True)
+        except subprocess.CalledProcessError as e:
+            print(f"!! {label} failed (exit {e.returncode}), continuing...", file=sys.stderr)
+
+
 def upload_project(
     studio_dir: Path,
     *,
@@ -85,9 +94,7 @@ def upload_project(
             ]
             if limit > 0:
                 cmd += ["--limit", str(limit)]
-            print("-> YouTube:", " ".join(cmd))
-            if not dry_run:
-                subprocess.run(cmd, check=True)
+            _run_uploader("YouTube", cmd, dry_run)
         else:
             print("-> YouTube skipped: missing youtube_client_secret.json")
 
@@ -105,9 +112,7 @@ def upload_project(
             ]
             if limit > 0:
                 cmd += ["--limit", str(limit)]
-            print("-> TikTok API:", " ".join(cmd))
-            if not dry_run:
-                subprocess.run(cmd, check=True)
+            _run_uploader("TikTok API", cmd, dry_run)
         else:
             stage_out = ROOT / "tiktok-ready"
             cmd = [
@@ -120,9 +125,7 @@ def upload_project(
             ]
             if limit > 0:
                 cmd += ["--limit", str(limit)]
-            print("-> TikTok API credentials missing; staging instead:", " ".join(cmd))
-            if not dry_run:
-                subprocess.run(cmd, check=True)
+            _run_uploader("TikTok staging", cmd, dry_run)
 
     if instagram:
         if (APP_DIR / "instagram_client.json").exists():
@@ -134,9 +137,7 @@ def upload_project(
             ]
             if limit > 0:
                 cmd += ["--limit", str(limit)]
-            print("-> Instagram API:", " ".join(cmd))
-            if not dry_run:
-                subprocess.run(cmd, check=True)
+            _run_uploader("Instagram API", cmd, dry_run)
         else:
             print("-> Instagram skipped: missing instagram_client.json")
 
@@ -150,9 +151,7 @@ def upload_project(
             ]
             if limit > 0:
                 cmd += ["--limit", str(limit)]
-            print("-> Facebook Page API:", " ".join(cmd))
-            if not dry_run:
-                subprocess.run(cmd, check=True)
+            _run_uploader("Facebook Page API", cmd, dry_run)
         else:
             print("-> Facebook skipped: missing instagram_client.json")
 

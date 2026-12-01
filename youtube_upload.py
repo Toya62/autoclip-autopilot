@@ -77,6 +77,14 @@ def load_clip_metadata(mp4_path: Path) -> dict[str, Any]:
     if studio_json.is_file():
         try:
             studio = json.loads(studio_json.read_text(encoding="utf-8"))
+            for v in studio.get("output_variants") or []:
+                if v.get("render_job_id") == stem or v.get("id") == stem:
+                    post = v.get("post") or {}
+                    title = (post.get("title") or "").strip()
+                    desc = (post.get("description") or "").strip()
+                    tags = post.get("tags") or []
+                    if title:
+                        return {"title": title[:95], "description": desc, "tags": tags}
             for item in studio.get("drafts") or []:
                 if item.get("id") == stem or stem in str(item):
                     title = (item.get("title") or "").strip()
