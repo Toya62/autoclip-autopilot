@@ -5,21 +5,42 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-VENV_PYTHON = ROOT / ".venv" / "bin" / "python"
+AUTOCLIP_REPO = ROOT.parent / "autoclip"
+VENV_PYTHON = AUTOCLIP_REPO / ".venv" / ("Scripts" if os.name == "nt" else "bin") / ("python.exe" if os.name == "nt" else "python")
 PYTHON_BIN = str(VENV_PYTHON) if VENV_PYTHON.exists() else sys.executable
-CLIP_SH = ROOT / "clip.sh"
-CLIP_CMD = str(CLIP_SH) if CLIP_SH.exists() else "autoclip"
+
+
+def _resolve_clip_cmd() -> str:
+    candidates = [
+        ROOT / "clip.sh",
+        AUTOCLIP_REPO / "clip.sh",
+        Path(sys.executable).parent / ("autoclip.exe" if os.name == "nt" else "autoclip"),
+        AUTOCLIP_REPO / ".venv" / ("Scripts" if os.name == "nt" else "bin") / ("autoclip.exe" if os.name == "nt" else "autoclip"),
+    ]
+    for c in candidates:
+        if c.exists():
+            return str(c)
+    return shutil.which("autoclip") or "autoclip"
+
+
+CLIP_CMD = _resolve_clip_cmd()
 YOUTUBE_UPLOAD = ROOT / "youtube_upload.py"
 TIKTOK_UPLOAD = ROOT / "tiktok_upload.py"
 INSTAGRAM_UPLOAD = ROOT / "instagram_upload.py"
 FACEBOOK_UPLOAD = ROOT / "facebook_upload.py"
 
-APP_DIR = Path(os.getenv("AUTOCLIP_DATA_DIR") or (Path.home() / "Library" / "Application Support" / "AutoClip"))
+_DEFAULT_APP_DIR = (
+    Path(os.environ.get("APPDATA", str(Path.home() / "AppData" / "Roaming"))) / "AutoClip"
+    if os.name == "nt"
+    else Path.home() / "Library" / "Application Support" / "AutoClip"
+)
+APP_DIR = Path(os.getenv("AUTOCLIP_DATA_DIR") or _DEFAULT_APP_DIR)
 DONE_LOG = APP_DIR / "autopilot_done.json"
 
 
