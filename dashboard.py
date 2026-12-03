@@ -438,6 +438,19 @@ with tab_settings:
     if up_ig is not None:
         (APP_SUPPORT / "instagram_client.json").write_bytes(up_ig.read())
         st.success("Saved instagram_client.json")
+    up_cookies = st.file_uploader(
+        "Upload youtube_cookies.txt (fixes 'Sign in to confirm you're not a bot' on Cloud)",
+        type=["txt"],
+        key="up_yt_cookies",
+    )
+    if up_cookies is not None:
+        cookie_path = APP_SUPPORT / "youtube_cookies.txt"
+        cookie_path.write_bytes(up_cookies.read())
+        os.chmod(cookie_path, 0o600)
+        ytdlp_cfg = Path.home() / ".config" / "yt-dlp" / "config"
+        ytdlp_cfg.parent.mkdir(parents=True, exist_ok=True)
+        ytdlp_cfg.write_text(f"--cookies {cookie_path}\n", encoding="utf-8")
+        st.success(f"Saved {cookie_path} and enabled in {ytdlp_cfg}")
 
 with tab_health:
     st.subheader("Auth Tokens, Upload History & Diagnostics")
