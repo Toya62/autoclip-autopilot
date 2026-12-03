@@ -176,7 +176,7 @@ with tab_clip:
                 selected_project = st.text_input("Project Directory Path")
 
     with col_opts:
-        template = st.text_input("Template (--template)", value="viral_shorts")
+        template = st.selectbox("Template (--template)", ["editorial", "street", "news", "cinema", "classic"])
         c1, c2, c3 = st.columns(3)
         limit = c1.number_input("Max Clips (--limit, 0=all)", min_value=0, value=0, step=1)
         per_day = c2.number_input("YT / Day (--per-day)", min_value=1, value=2, step=1)
@@ -212,7 +212,7 @@ with tab_clip:
                 st.stop()
             cmd.extend(["--project-dir", selected_project.strip()])
 
-        cmd.extend(["--template", template.strip() or "viral_shorts"])
+        cmd.extend(["--template", template])
         cmd.extend(["--limit", str(int(limit))])
         cmd.extend(["--per-day", str(int(per_day))])
         cmd.extend(["--timeout", str(int(timeout))])
