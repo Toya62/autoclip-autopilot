@@ -213,6 +213,11 @@ with tab_clip:
             if parts:
                 mb = sum(p.stat().st_size for p in parts) / (1024 * 1024)
                 st.info(f"Latest project `{latest.name}` downloading: {mb:.1f} MB")
+        cli_log = APP_SUPPORT / "logs" / "cli.log"
+        if cli_log.is_file():
+            tail_lines = cli_log.read_text(encoding="utf-8", errors="replace").splitlines()[-25:]
+            st.caption("Latest AutoClip log (`cli.log`):")
+            st.code("\n".join(tail_lines), language="text")
     col_src, col_opts = st.columns([3, 2])
 
     with col_src:
