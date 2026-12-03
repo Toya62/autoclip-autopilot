@@ -19,10 +19,15 @@ IS_WINDOWS = platform.system() == "Windows"
 
 if IS_WINDOWS:
     AUTOCLIP_PYTHON = AUTOCLIP_DIR / ".venv" / "Scripts" / "python.exe"
-    APP_SUPPORT = Path(os.environ.get("APPDATA", str(Path.home() / "AppData" / "Roaming"))) / "AutoClip"
+    _DEFAULT_APP_SUPPORT = Path(os.environ.get("APPDATA", str(Path.home() / "AppData" / "Roaming"))) / "AutoClip"
+elif platform.system() == "Darwin":
+    AUTOCLIP_PYTHON = AUTOCLIP_DIR / ".venv" / "bin" / "python"
+    _DEFAULT_APP_SUPPORT = Path.home() / "Library" / "Application Support" / "AutoClip"
 else:
     AUTOCLIP_PYTHON = AUTOCLIP_DIR / ".venv" / "bin" / "python"
-    APP_SUPPORT = Path.home() / "Library" / "Application Support" / "AutoClip"
+    _DEFAULT_APP_SUPPORT = Path.home() / ".local" / "share" / "AutoClip"
+
+APP_SUPPORT = Path(os.environ.get("AUTOCLIP_DATA_DIR") or _DEFAULT_APP_SUPPORT)
 
 URLS_FILE = BASE_DIR / "urls.txt"
 MPT_TASKS_DIR = MPT_DIR / "storage" / "tasks"
@@ -289,6 +294,14 @@ with tab_library:
         v_col, m_col = st.columns([1, 2])
         with v_col:
             st.video(chosen)
+            chosen_path = Path(chosen)
+            st.download_button(
+                "Download MP4 Locally",
+                data=chosen_path.read_bytes(),
+                file_name=chosen_path.name,
+                mime="video/mp4",
+                use_container_width=True,
+            )
         with m_col:
             title = st.text_input("Title (YouTube)", value=f"{Path(chosen).stem.replace('-', ' ').title()} #shorts")
             description = st.text_area(
