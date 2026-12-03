@@ -189,8 +189,8 @@ with st.sidebar:
     st.link_button("Open MoneyPrinterTurbo (:8501)", "http://localhost:8501")
     st.caption("Use MoneyPrinterTurbo for full 60s+ AI video rendering, then upload from Video Library here.")
 
-tab_clip, tab_ai, tab_library, tab_settings, tab_health = st.tabs(
-    ["Clip & Auto-Post", "AI Shorts", "Video Library & Upload", "Settings & Keys", "Health & Auth"]
+tab_clip, tab_heatmap, tab_ai, tab_library, tab_settings, tab_health = st.tabs(
+    ["Clip & Auto-Post", "Most Replayed Clipper", "AI Shorts", "Video Library & Upload", "Settings & Keys", "Health & Auth"]
 )
 
 with tab_clip:
@@ -315,6 +315,42 @@ with tab_clip:
             cmd.append("--dry-run")
 
         _run_streamed(cmd)
+
+with tab_heatmap:
+    st.subheader("Most Replayed Peak Clipper (`heatmap_clipper.py`)")
+    st.caption("Slices 60s+ Shorts from YouTube's Most Replayed heatmap peaks — works even on silent gaming videos.")
+    hm_src = st.text_input(
+        "YouTube URL or Local MP4 Path",
+        placeholder="https://www.youtube.com/watch?v=...",
+        key="hm_src",
+    )
+    h1, h2, h3, h4 = st.columns(4)
+    hm_count = h1.number_input("Peak Clips", min_value=1, max_value=5, value=3, step=1)
+    hm_dur = h2.number_input("Duration (s)", min_value=15, max_value=180, value=62, step=5)
+    hm_layout = h3.selectbox("Layout", ["blur", "crop"], format_func=lambda v: "Full 16:9 + Blur (Gaming)" if v == "blur" else "Center 9:16 Crop")
+    hm_caps = h4.checkbox("Add 3-Word Yellow Captions", value=False)
+
+    if st.button("Extract Most Replayed Clips", type="primary"):
+        if not hm_src.strip():
+            st.warning("Enter a YouTube URL or MP4 path.")
+        else:
+            cmd = [
+                _python_bin(),
+                str(BASE_DIR / "heatmap_clipper.py"),
+                "--source",
+                hm_src.strip(),
+                "--count",
+                str(int(hm_count)),
+                "--duration",
+                str(float(hm_dur)),
+                "--layout",
+                hm_layout,
+                "--out-dir",
+                str(GENERATED_DIR),
+            ]
+            if hm_caps:
+                cmd.append("--captions")
+            _run_streamed(cmd)
 
 with tab_ai:
     st.subheader("60s+ AI Shorts (`ai_short.py`)")
