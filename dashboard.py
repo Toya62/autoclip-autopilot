@@ -198,7 +198,7 @@ with tab_clip:
         c1, c2, c3 = st.columns(3)
         limit = c1.number_input("Max Clips (--limit, 0=all)", min_value=0, value=0, step=1)
         per_day = c2.number_input("YT / Day (--per-day)", min_value=1, value=2, step=1)
-        timeout = c3.number_input("Timeout (s)", min_value=60, value=1800, step=60)
+        timeout = c3.number_input("Timeout (s)", min_value=300, value=7200, step=300)
 
         st.markdown("**Platforms**")
         p1, p2, p3, p4 = st.columns(4)
