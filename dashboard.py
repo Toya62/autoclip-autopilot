@@ -88,6 +88,46 @@ def _list_autoclip_projects() -> list[Path]:
     )
 
 
+def _project_label(p: Path) -> str:
+    title = ""
+    info_json = p / "raw" / "input.info.json"
+    if info_json.is_file():
+        try:
+            title = str(json.loads(info_json.read_text(encoding="utf-8")).get("title") or "").strip()
+        except Exception:
+            pass
+    if not title:
+        origin_json = p / "metadata" / "input_origin.json"
+        if origin_json.is_file():
+            try:
+                data = json.loads(origin_json.read_text(encoding="utf-8"))
+                title = str(data.get("title") or data.get("source") or data.get("url") or "").strip()
+            except Exception:
+                pass
+    size_str = ""
+    raw_mp4 = p / "raw" / "input.mp4"
+    if raw_mp4.is_file():
+        size_str = f" · {raw_mp4.stat().st_size / (1024*1024):.0f} MB"
+    short_id = p.name[:8]
+    return f"{title[:55]} [{short_id}{size_str}]" if title else f"{p.name}{size_str}"
+
+
+def _video_label(p: Path) -> str:
+    mb = f"{p.stat().st_size / (1024*1024):.1f} MB"
+    script_json = p.parent / "script.json"
+    if script_json.is_file():
+        try:
+            subj = str(json.loads(script_json.read_text(encoding="utf-8")).get("params", {}).get("video_subject") or "").strip()
+            if subj:
+                return f"{subj[:50]} / {p.name} ({mb})"
+        except Exception:
+            pass
+    if p.parent.name == "studio":
+        proj = p.parent.parent.parent
+        return f"{_project_label(proj)} / {p.name} ({mb})"
+    return f"{p.parent.name}/{p.name} ({mb})"
+
+
 def _list_library_videos(limit: int = 40) -> list[Path]:
     candidates: list[Path] = []
     if GENERATED_DIR.exists():
@@ -194,7 +234,12 @@ with tab_clip:
             projects = _list_autoclip_projects()
             proj_options = [str(p) for p in projects]
             if proj_options:
-                selected_project = st.selectbox("AutoClip Project Directory", proj_options)
+                proj_labels = {str(p): _project_label(p) for p in projects}
+                selected_project = st.selectbox(
+                    "AutoClip Project Directory",
+                    proj_options,
+                    format_func=lambda k: proj_labels.get(k, k),
+                )
             else:
                 selected_project = st.text_input("Project Directory Path")
 
@@ -289,7 +334,7 @@ with tab_library:
     if not videos:
         st.info("No generated MP4 files found yet.")
     else:
-        labels = {str(p): f"{p.parent.name}/{p.name} ({p.stat().st_size / (1024*1024):.1f} MB)" for p in videos}
+        labels = {str(p): _video_label(p) for p in videos}
         chosen = st.selectbox("Select Video", list(labels.keys()), format_func=lambda k: labels[k])
         v_col, m_col = st.columns([1, 2])
         with v_col:
