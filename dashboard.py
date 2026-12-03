@@ -146,6 +146,24 @@ tab_clip, tab_ai, tab_library, tab_settings, tab_health = st.tabs(
 
 with tab_clip:
     st.subheader("AutoClip Pipeline (`autopilot.py`)")
+    with st.expander("Live Background Jobs (click Refresh Status)", expanded=False):
+        if st.button("Refresh Status", key="refresh_jobs"):
+            pass
+        if not IS_WINDOWS:
+            ps_out = subprocess.run(
+                ["bash", "-lc", "ps -eo pid,pcpu,etime,command | grep -E 'autoclip|yt-dlp|ffmpeg' | grep -v grep"],
+                capture_output=True,
+                text=True,
+                check=False,
+            ).stdout.strip()
+            st.code(ps_out or "No active autoclip/yt-dlp/ffmpeg jobs.", language="text")
+        projs = _list_autoclip_projects()
+        if projs:
+            latest = projs[0]
+            parts = list((latest / "raw").glob("*.part"))
+            if parts:
+                mb = sum(p.stat().st_size for p in parts) / (1024 * 1024)
+                st.info(f"Latest project `{latest.name}` downloading: {mb:.1f} MB")
     col_src, col_opts = st.columns([3, 2])
 
     with col_src:

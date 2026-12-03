@@ -68,9 +68,9 @@ def run_produce(source: str, template: str, timeout: int) -> Path:
         str(timeout),
         "--json",
     ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=None, text=True, check=False)
     if proc.returncode != 0:
-        raise RuntimeError(f"produce failed ({proc.returncode}): {proc.stdout or proc.stderr}")
+        raise RuntimeError(f"produce failed ({proc.returncode}): {proc.stdout}")
     result = json.loads(proc.stdout)
     project_dir = Path(result["project_dir"])
     return project_dir / "output" / "studio"
