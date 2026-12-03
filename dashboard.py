@@ -101,15 +101,19 @@ def _project_label(p: Path) -> str:
         if origin_json.is_file():
             try:
                 data = json.loads(origin_json.read_text(encoding="utf-8"))
-                title = str(data.get("title") or data.get("source") or data.get("url") or "").strip()
+                title = str(data.get("title") or data.get("source_url") or data.get("source") or data.get("url") or "").strip()
             except Exception:
                 pass
-    size_str = ""
+    studio_clips = list((p / "output" / "studio").glob("*.mp4")) if (p / "output" / "studio").is_dir() else []
     raw_mp4 = p / "raw" / "input.mp4"
-    if raw_mp4.is_file():
-        size_str = f" · {raw_mp4.stat().st_size / (1024*1024):.0f} MB"
+    if studio_clips:
+        status_str = f"Done · {len(studio_clips)} clips"
+    elif raw_mp4.is_file():
+        status_str = f"Raw MP4 · {raw_mp4.stat().st_size / (1024*1024):.0f} MB"
+    else:
+        status_str = "Empty/Failed"
     short_id = p.name[:8]
-    return f"{title[:55]} [{short_id}{size_str}]" if title else f"{p.name}{size_str}"
+    return f"{title[:50]} [{short_id} · {status_str}]" if title else f"{p.name} [{status_str}]"
 
 
 def _video_label(p: Path) -> str:
@@ -278,7 +282,16 @@ with tab_clip:
             if not selected_project.strip():
                 st.warning("Select a project directory.")
                 st.stop()
-            cmd.extend(["--project-dir", selected_project.strip()])
+            proj_path = Path(selected_project.strip())
+            has_studio = (proj_path / "output" / "studio").is_dir() and any((proj_path / "output" / "studio").glob("*.mp4"))
+            raw_mp4 = proj_path / "raw" / "input.mp4"
+            if has_studio:
+                cmd.extend(["--project-dir", str(proj_path)])
+            elif raw_mp4.is_file():
+                cmd.extend(["--source", str(raw_mp4)])
+            else:
+                st.error("Selected project has neither finished clips nor raw/input.mp4.")
+                st.stop()
 
         cmd.extend(["--template", template])
         cmd.extend(["--limit", str(int(limit))])
