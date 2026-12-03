@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import json
 import os
+import platform
+import re
 import subprocess
 from pathlib import Path
 
@@ -12,10 +14,19 @@ import streamlit as st
 
 BASE_DIR = Path(__file__).resolve().parent
 AUTOCLIP_DIR = BASE_DIR.parent / "autoclip"
-AUTOCLIP_PYTHON = AUTOCLIP_DIR / ".venv" / "bin" / "python"
-APP_SUPPORT = Path.home() / "Library" / "Application Support" / "AutoClip"
+MPT_DIR = BASE_DIR.parent / "MoneyPrinterTurbo"
+IS_WINDOWS = platform.system() == "Windows"
+
+if IS_WINDOWS:
+    AUTOCLIP_PYTHON = AUTOCLIP_DIR / ".venv" / "Scripts" / "python.exe"
+    APP_SUPPORT = Path(os.environ.get("APPDATA", str(Path.home() / "AppData" / "Roaming"))) / "AutoClip"
+else:
+    AUTOCLIP_PYTHON = AUTOCLIP_DIR / ".venv" / "bin" / "python"
+    APP_SUPPORT = Path.home() / "Library" / "Application Support" / "AutoClip"
+
 URLS_FILE = BASE_DIR / "urls.txt"
-MPT_TASKS_DIR = BASE_DIR.parent / "MoneyPrinterTurbo" / "storage" / "tasks"
+MPT_TASKS_DIR = MPT_DIR / "storage" / "tasks"
+MPT_CONFIG = MPT_DIR / "config.toml"
 GENERATED_DIR = BASE_DIR / "generated"
 
 st.set_page_config(
@@ -26,7 +37,7 @@ st.set_page_config(
 
 
 def _python_bin() -> str:
-    return str(AUTOCLIP_PYTHON) if AUTOCLIP_PYTHON.exists() else "python3"
+    return str(AUTOCLIP_PYTHON) if AUTOCLIP_PYTHON.exists() else "python"
 
 
 def _run_streamed(cmd: list[str], cwd: Path = BASE_DIR) -> int:
@@ -35,9 +46,10 @@ def _run_streamed(cmd: list[str], cwd: Path = BASE_DIR) -> int:
     log_box = st.empty()
     lines: list[str] = []
     env = os.environ.copy()
-    ffmpeg_dir = "/Applications/AutoClip Desktop.app/Contents/Resources/resources/ffmpeg"
-    if os.path.isdir(ffmpeg_dir):
-        env["PATH"] = f"{ffmpeg_dir}:{env.get('PATH', '')}"
+    if not IS_WINDOWS:
+        ffmpeg_dir = "/Applications/AutoClip Desktop.app/Contents/Resources/resources/ffmpeg"
+        if os.path.isdir(ffmpeg_dir):
+            env["PATH"] = f"{ffmpeg_dir}{os.pathsep}{env.get('PATH', '')}"
 
     proc = subprocess.Popen(
         cmd,
@@ -91,6 +103,36 @@ def _list_library_videos(limit: int = 40) -> list[Path]:
     return unique[:limit]
 
 
+def _read_toml_str(txt: str, key: str, default: str = "") -> str:
+    m = re.search(rf'(?m)^{re.escape(key)}\s*=\s*"([^"]*)"', txt)
+    return m.group(1) if m else default
+
+
+def _read_toml_list_first(txt: str, key: str) -> str:
+    m = re.search(rf'(?m)^{re.escape(key)}\s*=\s*\[(.*?)\]', txt)
+    if not m:
+        return ""
+    items = re.findall(r'"([^"]+)"', m.group(1))
+    return items[0] if items else ""
+
+
+def _set_toml_str(txt: str, key: str, value: str) -> str:
+    escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+    pat = rf'(?m)^{re.escape(key)}\s*=\s*"[^"]*"'
+    if re.search(pat, txt):
+        return re.sub(pat, f'{key} = "{escaped}"', txt, count=1)
+    return txt + f'\n{key} = "{escaped}"\n'
+
+
+def _set_toml_list(txt: str, key: str, value: str) -> str:
+    escaped = value.strip().replace("\\", "\\\\").replace('"', '\\"')
+    arr = f'["{escaped}"]' if escaped else "[]"
+    pat = rf'(?m)^{re.escape(key)}\s*=\s*\[.*?\]'
+    if re.search(pat, txt):
+        return re.sub(pat, f"{key} = {arr}", txt, count=1)
+    return txt + f"\n{key} = {arr}\n"
+
+
 st.title("AutoClip & Shorts Control Center")
 st.caption("Unified GUI for AutoClip clipping, AI Shorts, and YouTube / TikTok / IG / FB uploads")
 with st.sidebar:
@@ -98,8 +140,8 @@ with st.sidebar:
     st.link_button("Open MoneyPrinterTurbo (:8501)", "http://localhost:8501")
     st.caption("Use MoneyPrinterTurbo for full 60s+ AI video rendering, then upload from Video Library here.")
 
-tab_clip, tab_ai, tab_library, tab_health = st.tabs(
-    ["Clip & Auto-Post", "AI Shorts", "Video Library & Upload", "Health & Auth"]
+tab_clip, tab_ai, tab_library, tab_settings, tab_health = st.tabs(
+    ["Clip & Auto-Post", "AI Shorts", "Video Library & Upload", "Settings & Keys", "Health & Auth"]
 )
 
 with tab_clip:
@@ -190,7 +232,7 @@ with tab_clip:
 
 with tab_ai:
     st.subheader("60s+ AI Shorts (`ai_short.py`)")
-    st.caption("Note: For full visual MoneyPrinterTurbo WebUI (Pollinations + Pixabay + 3-word yellow ASS), open http://localhost:8501")
+    st.caption("For full visual MoneyPrinterTurbo WebUI (Pollinations + Pixabay + 3-word yellow ASS), open http://localhost:8501")
     topic = st.text_input(
         "Topic / Prompt (--topic)",
         placeholder="Why Saturn in the 7th House Delays Marriage (Vedic Astrology)",
@@ -295,6 +337,54 @@ with tab_library:
                     ]
                 )
 
+with tab_settings:
+    st.subheader("LLM Model & API Keys Setup")
+    if not MPT_CONFIG.exists():
+        st.warning(f"Config not found at {MPT_CONFIG}. Run setup first.")
+    else:
+        cfg_txt = MPT_CONFIG.read_text(encoding="utf-8")
+        cur_llm = _read_toml_str(cfg_txt, "llm_provider", "ollama")
+        cur_ollama_model = _read_toml_str(cfg_txt, "ollama_model_name", "qwen2.5:3b")
+        cur_ollama_url = _read_toml_str(cfg_txt, "ollama_base_url", "http://localhost:11434/v1")
+        cur_gemini_key = _read_toml_str(cfg_txt, "gemini_api_key", "")
+        cur_pixabay_key = _read_toml_list_first(cfg_txt, "pixabay_api_keys")
+
+        s1, s2 = st.columns(2)
+        with s1:
+            llm_options = ["ollama", "gemini", "openai", "deepseek"]
+            idx = llm_options.index(cur_llm) if cur_llm in llm_options else 0
+            new_llm = st.selectbox("Primary LLM Provider", llm_options, index=idx)
+            new_ollama_model = st.text_input("Local Ollama Model", value=cur_ollama_model)
+            new_ollama_url = st.text_input("Ollama Base URL", value=cur_ollama_url)
+        with s2:
+            new_gemini_key = st.text_input("Gemini API Key (optional, free tier)", value=cur_gemini_key, type="password")
+            new_pixabay_key = st.text_input("Pixabay API Key (free stock video)", value=cur_pixabay_key, type="password")
+
+        if st.button("Save Model & API Keys", type="primary"):
+            updated = _set_toml_str(cfg_txt, "llm_provider", new_llm)
+            updated = _set_toml_str(updated, "ollama_model_name", new_ollama_model.strip())
+            updated = _set_toml_str(updated, "ollama_base_url", new_ollama_url.strip())
+            updated = _set_toml_str(updated, "gemini_api_key", new_gemini_key.strip())
+            updated = _set_toml_list(updated, "pixabay_api_keys", new_pixabay_key)
+            MPT_CONFIG.write_text(updated, encoding="utf-8")
+            st.success("Saved to MoneyPrinterTurbo/config.toml (refresh :8501 to apply).")
+
+    st.divider()
+    st.markdown(f"**Upload OAuth JSONs** (saved to `{APP_SUPPORT}`)")
+    APP_SUPPORT.mkdir(parents=True, exist_ok=True)
+    up_yt = st.file_uploader("Upload youtube_client_secret.json", type=["json"], key="up_yt")
+    if up_yt is not None:
+        (APP_SUPPORT / "youtube_client_secret.json").write_bytes(up_yt.read())
+        st.success("Saved youtube_client_secret.json")
+    up_tt = st.file_uploader("Upload tiktok_client.json", type=["json"], key="up_tt")
+    if up_tt is not None:
+        (APP_SUPPORT / "tiktok_client.json").write_bytes(up_tt.read())
+        st.success("Saved tiktok_client.json")
+    up_ig = st.file_uploader("Upload instagram_client.json", type=["json"], key="up_ig")
+    if up_ig is not None:
+        (APP_SUPPORT / "instagram_client.json").write_bytes(up_ig.read())
+        st.success("Saved instagram_client.json")
+
 with tab_health:
     st.subheader("Auth Tokens, Upload History & Diagnostics")
     creds = [
@@ -326,5 +416,6 @@ with tab_health:
                 count = 0
         col.metric(f"{name} Uploaded", count)
 
-    if st.button("Run AutoClip Doctor (./clip.sh doctor)"):
-        _run_streamed(["./clip.sh", "doctor"], cwd=AUTOCLIP_DIR)
+    if not IS_WINDOWS and (AUTOCLIP_DIR / "clip.sh").exists():
+        if st.button("Run AutoClip Doctor (./clip.sh doctor)"):
+            _run_streamed(["./clip.sh", "doctor"], cwd=AUTOCLIP_DIR)
