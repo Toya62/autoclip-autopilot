@@ -357,11 +357,12 @@ with tab_library:
 
 with tab_settings:
     st.subheader("LLM Model & API Keys Setup")
+    st.caption("For 4 GB RAM PCs (Windows): choose `gemini` + paste Gemini API key (uses 0 MB local RAM; do not run Ollama).")
     if not MPT_CONFIG.exists():
         st.warning(f"Config not found at {MPT_CONFIG}. Run setup first.")
     else:
         cfg_txt = MPT_CONFIG.read_text(encoding="utf-8")
-        cur_llm = _read_toml_str(cfg_txt, "llm_provider", "ollama")
+        cur_llm = _read_toml_str(cfg_txt, "llm_provider", "gemini")
         cur_ollama_model = _read_toml_str(cfg_txt, "ollama_model_name", "qwen2.5:3b")
         cur_ollama_url = _read_toml_str(cfg_txt, "ollama_base_url", "http://localhost:11434/v1")
         cur_gemini_key = _read_toml_str(cfg_txt, "gemini_api_key", "")
@@ -369,13 +370,13 @@ with tab_settings:
 
         s1, s2 = st.columns(2)
         with s1:
-            llm_options = ["ollama", "gemini", "openai", "deepseek"]
+            llm_options = ["gemini", "ollama", "openai", "deepseek"]
             idx = llm_options.index(cur_llm) if cur_llm in llm_options else 0
-            new_llm = st.selectbox("Primary LLM Provider", llm_options, index=idx)
-            new_ollama_model = st.text_input("Local Ollama Model", value=cur_ollama_model)
+            new_llm = st.selectbox("Primary LLM Provider (syncs AutoClip + MoneyPrinterTurbo)", llm_options, index=idx)
+            new_ollama_model = st.text_input("Local Ollama Model (8 GB+ RAM only)", value=cur_ollama_model)
             new_ollama_url = st.text_input("Ollama Base URL", value=cur_ollama_url)
         with s2:
-            new_gemini_key = st.text_input("Gemini API Key (optional, free tier)", value=cur_gemini_key, type="password")
+            new_gemini_key = st.text_input("Gemini API Key (recommended for 4 GB RAM)", value=cur_gemini_key, type="password")
             new_pixabay_key = st.text_input("Pixabay API Key (free stock video)", value=cur_pixabay_key, type="password")
 
         if st.button("Save Model & API Keys", type="primary"):
@@ -385,7 +386,29 @@ with tab_settings:
             updated = _set_toml_str(updated, "gemini_api_key", new_gemini_key.strip())
             updated = _set_toml_list(updated, "pixabay_api_keys", new_pixabay_key)
             MPT_CONFIG.write_text(updated, encoding="utf-8")
-            st.success("Saved to MoneyPrinterTurbo/config.toml (refresh :8501 to apply).")
+
+            # Also sync AutoClip settings.json so AutoClip uses the exact same provider & key
+            APP_SUPPORT.mkdir(parents=True, exist_ok=True)
+            ac_settings_path = APP_SUPPORT / "settings.json"
+            ac_data = {}
+            if ac_settings_path.exists():
+                try:
+                    ac_data = json.loads(ac_settings_path.read_text(encoding="utf-8"))
+                except Exception:
+                    ac_data = {}
+            api_cfg = ac_data.setdefault("api", {})
+            api_cfg["api_provider"] = new_llm
+            if new_llm == "gemini":
+                api_cfg["api_model"] = api_cfg.get("api_model") or "gemini-3.8-flash"
+                api_cfg["api_base_url"] = ""
+            elif new_llm == "ollama":
+                api_cfg["api_model"] = new_ollama_model.strip() or "qwen2.5:3b"
+                api_cfg["api_base_url"] = new_ollama_url.strip()
+            keys_map = api_cfg.setdefault("api_keys", {})
+            if new_gemini_key.strip():
+                keys_map["gemini"] = new_gemini_key.strip()
+            ac_settings_path.write_text(json.dumps(ac_data, indent=2), encoding="utf-8")
+            st.success("Saved to MoneyPrinterTurbo/config.toml AND AutoClip settings.json!")
 
     st.divider()
     st.markdown(f"**Upload OAuth JSONs** (saved to `{APP_SUPPORT}`)")

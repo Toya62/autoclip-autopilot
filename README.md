@@ -7,18 +7,14 @@ Zero-code GUI for clipping long videos, generating 60s+ AI Shorts (with 3-word y
 ## 1. PC Requirements (Mac & Windows)
 
 - **OS:** Windows 10/11 or macOS (Apple Silicon / Intel) or Linux
-- **RAM:** 8 GB minimum (16 GB recommended)
-- **Free Disk Space:** ~10 GB (for Python, Whisper `small`, Ollama model, and video cache)
+- **RAM:** 4 GB minimum (use **Gemini API key**, skip Ollama). 8 GB+ recommended if running local **Ollama**.
+- **Free Disk Space:** ~6 GB (Gemini-only) or ~10 GB (with Ollama)
 - **Pre-install before running setup:**
   - **Git:**
     - Windows: download from [git-scm.com/download/win](https://git-scm.com/download/win) (next -> next -> install)
     - Mac: run `xcode-select --install` in Terminal
-  - **Ollama (Recommended — free unlimited local AI, no daily limits):**
-    - Download & install from [ollama.com](https://ollama.com)
-    - Open Terminal / Command Prompt and run:
-      ```bash
-      ollama pull qwen2.5:3b
-      ```
+  - **Ollama (Optional — 8 GB+ RAM only; skip on 4 GB Windows PCs):**
+    - Download & install from [ollama.com](https://ollama.com) and run `ollama pull qwen2.5:3b`
   *(FFmpeg, Python 3.11, and all Python libraries are installed automatically by `setup.bat` / `setup.sh`.)*
 
 ---
