@@ -241,8 +241,8 @@ def main() -> int:
 
         fonts_dir = BASE_DIR.parent / "MoneyPrinterTurbo" / "resource" / "fonts"
         vf = (
-            "[0:v]split=2[bg][fg];[bg]scale=1080:1920:force_original_aspect_ratio=increase,"
-            "crop=1080:1920,gblur=sigma=24[b];[fg]scale=1080:-2[f];[b][f]overlay=(W-w)/2:(H-h)/2"
+            "[0:v]split=2[bg][fg];[bg]scale=270:480:force_original_aspect_ratio=increase,"
+            "crop=270:480,gblur=sigma=6,scale=1080:1920[b];[fg]scale=1080:-2[f];[b][f]overlay=(W-w)/2:(H-h)/2"
             if args.layout == "blur"
             else "crop=ih*9/16:ih,scale=1080:1920"
         )
